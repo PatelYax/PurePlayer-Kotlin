@@ -81,12 +81,8 @@ fun PurePlayerView(
     var activeSettingsMode by remember { mutableStateOf<TrackSettingsMode?>(null) }
     var hasStarted by remember(controller) { mutableStateOf(false) }
 
-    LaunchedEffect(state.playbackState, state.isPlaying, state.positionMs, state.durationMs) {
-        if (state.playbackState == PurePlaybackState.READY ||
-            state.isPlaying ||
-            state.positionMs > 0L ||
-            (state.durationMs ?: 0L) > 0L
-        ) {
+    LaunchedEffect(state.playbackState, state.isPlaying) {
+        if (state.playbackState == PurePlaybackState.READY || state.isPlaying) {
             hasStarted = true
         }
     }
@@ -185,6 +181,7 @@ fun PurePlayerView(
                         ResizeModeLabel.ZOOM -> ResizeModeLabel.FIT
                     }
                 },
+                onSetResizeMode = { resizeMode = it },
                 castAvailable = castAvailable,
                 isCasting = isCasting,
                 onCastClick = { onCastClick?.invoke() },

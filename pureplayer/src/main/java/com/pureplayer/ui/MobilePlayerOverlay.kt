@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -94,6 +95,7 @@ fun MobilePlayerOverlay(
     onBrightnessChange: (Float) -> Unit,
     resizeMode: ResizeModeLabel,
     onCycleResizeMode: () -> Unit,
+    onSetResizeMode: (ResizeModeLabel) -> Unit = {},
     castAvailable: Boolean,
     isCasting: Boolean,
     onCastClick: () -> Unit,
@@ -127,6 +129,9 @@ fun MobilePlayerOverlay(
     var seekCommitJob by remember { mutableStateOf<Job?>(null) }
 
     var hudLabel by remember { mutableStateOf<Pair<String, Float>?>(null) }
+    var zoomBadge by remember { mutableStateOf<String?>(null) }
+    val latestResizeMode by rememberUpdatedState(resizeMode)
+    val latestOnSetResizeMode by rememberUpdatedState(onSetResizeMode)
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubPositionMs by remember { mutableFloatStateOf(0f) }
 
@@ -249,6 +254,13 @@ fun MobilePlayerOverlay(
         }
     }
 
+    LaunchedEffect(zoomBadge) {
+        if (zoomBadge != null) {
+            delay(1100)
+            zoomBadge = null
+        }
+    }
+
     val isLoading = state.isBuffering || state.playbackState == PurePlaybackState.LOADING
 
     Box(
@@ -264,11 +276,45 @@ fun MobilePlayerOverlay(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val startX = down.position.x
                     var draggingVertical = false
+                    var isPinching = false
+                    var zoomAccum = 1f
                     var dragStartVal = if (startX < containerWidth / 2f) latestBrightness else latestState.volume
                     var totalDy = 0f
 
                     while (true) {
                         val event = awaitPointerEvent()
+                        val pressedCount = event.changes.count { it.pressed }
+
+                        if (!isLocked && pressedCount >= 2) {
+                            if (!isPinching) {
+                                isPinching = true
+                                draggingVertical = false
+                                zoomAccum = 1f
+                                cancelSeekBurst()
+                            }
+                            zoomAccum *= event.calculateZoom()
+                            event.changes.forEach { it.consume() }
+                            if (zoomAccum > 1.12f) {
+                                if (latestResizeMode != ResizeModeLabel.ZOOM) {
+                                    latestOnSetResizeMode(ResizeModeLabel.ZOOM)
+                                    zoomBadge = "Zoomed to Fill"
+                                }
+                                zoomAccum = 1f
+                            } else if (zoomAccum < 0.88f) {
+                                if (latestResizeMode != ResizeModeLabel.FIT) {
+                                    latestOnSetResizeMode(ResizeModeLabel.FIT)
+                                    zoomBadge = "Original Fit"
+                                }
+                                zoomAccum = 1f
+                            }
+                            continue
+                        }
+
+                        if (isPinching) {
+                            if (pressedCount == 0) break
+                            continue
+                        }
+
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
                             if (!draggingVertical) {
@@ -368,6 +414,34 @@ fun MobilePlayerOverlay(
                 )
                 Text(
                     text = "$label: ${(level * 100).toInt()}%",
+                    color = colors.text,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+
+        zoomBadge?.let { label ->
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                    .padding(top = 48.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(colors.surface.copy(alpha = 0.9f))
+                    .border(1.dp, colors.border, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AspectRatio,
+                    contentDescription = label,
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = label,
                     color = colors.text,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -475,11 +549,15 @@ fun MobilePlayerOverlay(
                         IconButton(onClick = { onOpenSettings(TrackSettingsMode.SUBTITLES) }) {
                             Icon(PurePlayerIcons.Subtitles, "Subtitles", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
                         }
-                        IconButton(onClick = { onOpenSettings(TrackSettingsMode.AUDIO) }) {
-                            Icon(PurePlayerIcons.Audio, "Audio", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                        if (state.audioTracks.size > 1) {
+                            IconButton(onClick = { onOpenSettings(TrackSettingsMode.AUDIO) }) {
+                                Icon(PurePlayerIcons.Audio, "Audio", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                            }
                         }
-                        IconButton(onClick = { onOpenSettings(TrackSettingsMode.QUALITY) }) {
-                            Icon(PurePlayerIcons.Quality, "Quality", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                        if (state.videoQualities.size > 1) {
+                            IconButton(onClick = { onOpenSettings(TrackSettingsMode.QUALITY) }) {
+                                Icon(PurePlayerIcons.Quality, "Quality", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                            }
                         }
                         IconButton(onClick = { onOpenSettings(TrackSettingsMode.SPEED) }) {
                             Icon(PurePlayerIcons.Speed, "Playback Speed", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))

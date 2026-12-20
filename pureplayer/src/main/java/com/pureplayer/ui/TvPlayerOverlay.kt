@@ -460,20 +460,24 @@ fun TvPlayerOverlay(
                             iconSize = 22.dp,
                             onClick = { onOpenSettings(TrackSettingsMode.SUBTITLES) },
                         )
-                        TvIconControl(
-                            icon = PurePlayerIcons.Audio,
-                            contentDescription = "Audio",
-                            buttonSize = 44.dp,
-                            iconSize = 22.dp,
-                            onClick = { onOpenSettings(TrackSettingsMode.AUDIO) },
-                        )
-                        TvIconControl(
-                            icon = PurePlayerIcons.Quality,
-                            contentDescription = "Video quality",
-                            buttonSize = 44.dp,
-                            iconSize = 22.dp,
-                            onClick = { onOpenSettings(TrackSettingsMode.QUALITY) },
-                        )
+                        if (state.audioTracks.size > 1) {
+                            TvIconControl(
+                                icon = PurePlayerIcons.Audio,
+                                contentDescription = "Audio",
+                                buttonSize = 44.dp,
+                                iconSize = 22.dp,
+                                onClick = { onOpenSettings(TrackSettingsMode.AUDIO) },
+                            )
+                        }
+                        if (state.videoQualities.size > 1) {
+                            TvIconControl(
+                                icon = PurePlayerIcons.Quality,
+                                contentDescription = "Video quality",
+                                buttonSize = 44.dp,
+                                iconSize = 22.dp,
+                                onClick = { onOpenSettings(TrackSettingsMode.QUALITY) },
+                            )
+                        }
                         TvIconControl(
                             icon = PurePlayerIcons.Speed,
                             contentDescription = "Playback speed",
