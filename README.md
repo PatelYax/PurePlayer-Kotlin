@@ -19,24 +19,89 @@ Standalone **Kotlin Android Library (`com.pureplayer`)** built with **Jetpack Me
 
 ---
 
-## Integrating via Git Submodule
+## Integrating via Git Submodule & Gradle Setup
 
-1. Add `PurePlayer-Kotlin` as a submodule in your host app repository:
+Keeping submodules under `submodules/` keeps external libraries separate from your app's `app/` and `gradle/` directories.
+
+1. **Add `PurePlayer-Kotlin` as a Git submodule:**
    ```powershell
    git submodule add https://github.com/PatelYax/PurePlayer-Kotlin.git submodules/PurePlayer-Kotlin
    ```
+   *(When cloning a repo that already uses this submodule, run `git clone --recurse-submodules <repo-url>`.)*
 
-2. Include `:pureplayer` in your host app's `settings.gradle.kts`:
+2. **Configure `settings.gradle.kts` in your host app:**
    ```kotlin
+   pluginManagement {
+       repositories {
+           google()
+           mavenCentral()
+           gradlePluginPortal()
+       }
+   }
+
+   dependencyResolutionManagement {
+       repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+       repositories {
+           google()
+           mavenCentral()
+       }
+   }
+
+   rootProject.name = "YourApp"
    include(":app", ":pureplayer")
    project(":pureplayer").projectDir = file("submodules/PurePlayer-Kotlin/pureplayer")
    ```
 
-3. Add the module dependency in `app/build.gradle.kts`:
+3. **Align `gradle/libs.versions.toml` in your host app:**
+   `:pureplayer` uses `libs.*` from the root version catalog (`agp = "8.7.3"`, `kotlin = "2.1.0"`, `media3 = "1.5.1"`, `composeBom = "2025.02.00"`, `tv-material = "1.0.0"`). Ensure your host `gradle/libs.versions.toml` defines:
+   ```toml
+   [versions]
+   agp = "8.7.3"
+   kotlin = "2.1.0"
+   coreKtx = "1.15.0"
+   media3 = "1.5.1"
+   composeBom = "2025.02.00"
+   lifecycleRuntimeKtx = "2.8.7"
+   composeMaterial3 = "1.3.1"
+   tv-material = "1.0.0"
+
+   [libraries]
+   androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+   androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
+   media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+   media3-exoplayer-hls = { group = "androidx.media3", name = "media3-exoplayer-hls", version.ref = "media3" }
+   media3-exoplayer-dash = { group = "androidx.media3", name = "media3-exoplayer-dash", version.ref = "media3" }
+   media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
+   media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
+   media3-cast = { group = "androidx.media3", name = "media3-cast", version.ref = "media3" }
+   androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+   androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "composeMaterial3" }
+   tv-material = { group = "androidx.tv", name = "tv-material", version.ref = "tv-material" }
+   ```
+
+4. **Add the dependency in `app/build.gradle.kts`:**
    ```kotlin
+   plugins {
+       id("com.android.application")
+       id("org.jetbrains.kotlin.android")
+       id("org.jetbrains.kotlin.plugin.compose")
+   }
+
    dependencies {
        implementation(project(":pureplayer"))
    }
+   ```
+
+5. **Configure `AndroidManifest.xml` (HTTP playback & TV support):**
+   ```xml
+   <uses-permission android:name="android.permission.INTERNET" />
+   <uses-feature android:name="android.software.leanback" android:required="false" />
+
+   <application android:usesCleartextTraffic="true" ...>
+       <activity
+           android:name=".MainActivity"
+           android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" ... />
+   </application>
    ```
 
 ---
