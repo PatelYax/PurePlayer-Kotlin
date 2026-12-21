@@ -273,7 +273,7 @@ fun MobilePlayerOverlay(
             .pointerInput(isLocked) {
                 val touchSlop = viewConfig.touchSlop
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown(requireUnconsumed = true)
                     val startX = down.position.x
                     var draggingVertical = false
                     var isPinching = false
@@ -821,6 +821,10 @@ private fun SleekSeekBar(
     val progress = (displayedMs / dur).coerceIn(0f, 1f)
     var barWidthPx by remember { mutableFloatStateOf(1f) }
     val density = LocalDensity.current
+    val latestDur by rememberUpdatedState(dur)
+    val latestOnScrubStart by rememberUpdatedState(onScrubStart)
+    val latestOnScrubMove by rememberUpdatedState(onScrubMove)
+    val latestOnScrubEnd by rememberUpdatedState(onScrubEnd)
 
     Column(modifier = modifier) {
         Box(
@@ -828,27 +832,27 @@ private fun SleekSeekBar(
                 .fillMaxWidth()
                 .height(34.dp)
                 .onSizeChanged { barWidthPx = it.width.toFloat().coerceAtLeast(1f) }
-                .pointerInput(dur) {
-                    detectTapGestures { offset ->
-                        val frac = (offset.x / barWidthPx).coerceIn(0f, 1f)
-                        onScrubEnd(frac * dur)
-                    }
-                }
-                .pointerInput(dur) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { offset ->
-                            val frac = (offset.x / barWidthPx).coerceIn(0f, 1f)
-                            onScrubStart(frac * dur)
-                        },
-                        onHorizontalDrag = { change, _ ->
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = true)
+                        down.consume()
+                        val w = barWidthPx.coerceAtLeast(1f)
+                        var latestMs = ((down.position.x / w).coerceIn(0f, 1f)) * latestDur
+                        latestOnScrubStart(latestMs)
+
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) {
+                                latestOnScrubEnd(latestMs)
+                                break
+                            }
                             change.consume()
-                            val frac = (change.position.x / barWidthPx).coerceIn(0f, 1f)
-                            onScrubMove(frac * dur)
-                        },
-                        onDragEnd = {
-                            onScrubEnd(scrubPositionMs)
-                        },
-                    )
+                            val currentW = barWidthPx.coerceAtLeast(1f)
+                            latestMs = ((change.position.x / currentW).coerceIn(0f, 1f)) * latestDur
+                            latestOnScrubMove(latestMs)
+                        }
+                    }
                 },
             contentAlignment = Alignment.CenterStart,
         ) {
