@@ -79,7 +79,7 @@ fun PurePlayerView(
 
     var resizeMode by remember { mutableStateOf(ResizeModeLabel.FIT) }
     var activeSettingsMode by remember { mutableStateOf<TrackSettingsMode?>(null) }
-    var hasStarted by remember(controller) { mutableStateOf(false) }
+    var hasStarted by remember(controller, posterUrl, subtitle) { mutableStateOf(false) }
 
     LaunchedEffect(state.playbackState, state.isPlaying) {
         if (state.playbackState == PurePlaybackState.READY || state.isPlaying) {
@@ -112,10 +112,28 @@ fun PurePlayerView(
     ) {
         AndroidView(
             factory = { ctx ->
-                PlayerView(ctx).apply {
+                val isEmu = android.os.Build.FINGERPRINT.contains("generic", true) ||
+                    android.os.Build.FINGERPRINT.contains("emulator", true) ||
+                    android.os.Build.BRAND.contains("generic", true) ||
+                    android.os.Build.DEVICE.contains("generic", true) ||
+                    android.os.Build.PRODUCT.contains("sdk", true) ||
+                    android.os.Build.PRODUCT.contains("emulator", true) ||
+                    android.os.Build.MANUFACTURER.contains("Genymotion", true) ||
+                    android.os.Build.MODEL.contains("Emulator", true) ||
+                    android.os.Build.MODEL.contains("Android SDK built for", true) ||
+                    android.os.Build.HARDWARE.contains("goldfish", true) ||
+                    android.os.Build.HARDWARE.contains("ranchu", true) ||
+                    android.os.Build.HARDWARE.contains("vbox", true) ||
+                    android.os.Build.HARDWARE.contains("ttVM", true)
+                val playerView = if (isEmu) {
+                    android.view.LayoutInflater.from(ctx)
+                        .inflate(R.layout.pureplayer_texture_player_view, null, false) as PlayerView
+                } else {
+                    PlayerView(ctx)
+                }
+                playerView.apply {
                     useController = false
-                    setKeepContentOnPlayerReset(true)
-                    // Use SurfaceView for 4K/Dolby Vision hardware decoding
+                    setKeepContentOnPlayerReset(false)
                     setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                     isFocusable = false
                     isFocusableInTouchMode = false
@@ -124,11 +142,16 @@ fun PurePlayerView(
                 }
             },
             update = { view ->
-                view.player = controller.exoPlayer
-                view.resizeMode = when (resizeMode) {
+                if (view.player !== controller.exoPlayer) {
+                    view.player = controller.exoPlayer
+                }
+                val targetResize = when (resizeMode) {
                     ResizeModeLabel.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                     ResizeModeLabel.FILL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                     ResizeModeLabel.ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                }
+                if (view.resizeMode != targetResize) {
+                    view.resizeMode = targetResize
                 }
             },
             modifier = Modifier.fillMaxSize(),

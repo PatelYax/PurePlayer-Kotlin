@@ -15,7 +15,9 @@ import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.pureplayer.theme.isTvDevice
 import com.pureplayer.tracks.PreferredTracks
@@ -92,10 +94,12 @@ class PurePlayerController(
     var previousEpisodeUrl: String? = null,
 ) {
     companion object {
-        const val TV_BUFFER_BYTES = 96 * 1024 * 1024
-        const val MOBILE_BUFFER_BYTES = 128 * 1024 * 1024
-        const val BUFFER_DURATION_MS = 30_000
-        const val PLAYBACK_BUFFER_MS = 2_000
+        const val TV_BUFFER_BYTES = 24 * 1024 * 1024
+        const val MOBILE_BUFFER_BYTES = 48 * 1024 * 1024
+        const val MIN_BUFFER_DURATION_MS = 12_000
+        const val MAX_BUFFER_DURATION_MS = 25_000
+        const val PLAYBACK_BUFFER_MS = 1_500
+        const val REBUFFER_MS = 2_500
         const val CHECKPOINT_INTERVAL_MS = 15_000L
     }
 
@@ -155,21 +159,27 @@ class PurePlayerController(
         val loadControl = DefaultLoadControl.Builder()
             .setAllocator(androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE))
             .setBufferDurationsMs(
-                BUFFER_DURATION_MS,
-                BUFFER_DURATION_MS,
+                MIN_BUFFER_DURATION_MS,
+                MAX_BUFFER_DURATION_MS,
                 PLAYBACK_BUFFER_MS,
-                PLAYBACK_BUFFER_MS,
+                REBUFFER_MS,
             )
             .setTargetBufferBytes(targetBytes)
-            .setPrioritizeTimeOverSizeThresholds(false)
+            .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
         val dataSourceFactory = DefaultDataSource.Factory(context, httpDataSourceFactory)
+        val renderersFactory = DefaultRenderersFactory(context)
+            .setEnableDecoderFallback(true)
 
-        return ExoPlayer.Builder(context)
+        return ExoPlayer.Builder(context, renderersFactory)
             .setLoadControl(loadControl)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
-            .build()
+            .build().apply {
+                setSeekParameters(SeekParameters.PREVIOUS_SYNC)
+                setWakeMode(C.WAKE_MODE_NETWORK)
+                setHandleAudioBecomingNoisy(true)
+            }
     }
 
     private val playerListener = object : Player.Listener {
@@ -187,7 +197,9 @@ class PurePlayerController(
 
             if (playbackState == Player.STATE_READY && !initialSeekApplied && pendingInitialPositionMs > 0) {
                 initialSeekApplied = true
-                exoPlayer.seekTo(pendingInitialPositionMs)
+                if (kotlin.math.abs(exoPlayer.currentPosition - pendingInitialPositionMs) > 5_000L) {
+                    exoPlayer.seekTo(pendingInitialPositionMs)
+                }
             }
 
             _state.update {
@@ -385,7 +397,12 @@ class PurePlayerController(
             .apply { if (parsed.mimeType != null) setMimeType(parsed.mimeType) }
             .build()
 
-        exoPlayer.setMediaItem(mediaItem)
+        val startPos = pendingInitialPositionMs.coerceAtLeast(0L)
+        if (startPos > 0L) {
+            exoPlayer.setMediaItem(mediaItem, startPos)
+        } else {
+            exoPlayer.setMediaItem(mediaItem)
+        }
         exoPlayer.prepare()
         exoPlayer.playWhenReady = autoPlay
         startProgressLoop()
