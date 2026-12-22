@@ -1,6 +1,7 @@
 package com.pureplayer
 
 import android.content.Context
+import android.media.AudioManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.annotation.OptIn
@@ -134,6 +135,16 @@ class PurePlayerController(
             pendingPrevQuality = null
             onConfirmed()
         }
+    }
+
+    private val audioManager: AudioManager? =
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
+    private fun getSystemVolumeFraction(): Float {
+        if (isTv || audioManager == null) return exoPlayer.volume
+        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, max)
+        return cur.toFloat() / max.toFloat()
     }
 
     private val _state = MutableStateFlow(PurePlayerState())
@@ -368,12 +379,13 @@ class PurePlayerController(
         pendingPreferredTracks = preferredTracks
         lastCheckpointMs = System.currentTimeMillis()
 
+        val sysVol = getSystemVolumeFraction()
         _state.update {
             PurePlayerState(
                 playbackState = PurePlaybackState.LOADING,
                 isBuffering = true,
-                volume = exoPlayer.volume,
-                muted = exoPlayer.volume == 0f,
+                volume = sysVol,
+                muted = sysVol == 0f,
                 playbackRate = exoPlayer.playbackParameters.speed,
             )
         }
@@ -466,12 +478,30 @@ class PurePlayerController(
 
     fun setVolume(level: Float) {
         val clamped = level.coerceIn(0f, 1f)
-        exoPlayer.volume = clamped
+        if (!isTv && audioManager != null) {
+            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            val target = kotlin.math.round(clamped * max).toInt().coerceIn(0, max)
+            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+            exoPlayer.volume = 1f
+        } else {
+            exoPlayer.volume = clamped
+        }
         _state.update { it.copy(volume = clamped, muted = clamped == 0f) }
     }
 
     fun setMuted(muted: Boolean) {
-        exoPlayer.volume = if (muted) 0f else _state.value.volume.takeIf { it > 0f } ?: 1f
+        if (!isTv && audioManager != null) {
+            if (muted) {
+                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+            } else {
+                val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                val restore = _state.value.volume.takeIf { it > 0f } ?: 0.5f
+                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, kotlin.math.round(restore * max).toInt().coerceIn(1, max), 0)
+            }
+            exoPlayer.volume = 1f
+        } else {
+            exoPlayer.volume = if (muted) 0f else _state.value.volume.takeIf { it > 0f } ?: 1f
+        }
         _state.update { it.copy(muted = muted) }
     }
 
