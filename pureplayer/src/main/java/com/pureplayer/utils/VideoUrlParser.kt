@@ -48,7 +48,7 @@ object VideoUrlParser {
 
         val path = (parsed.path ?: "").lowercase()
         val (format, mimeType) = when {
-            path.endsWith(".m3u8") -> VideoFormat.HLS to MimeTypes.APPLICATION_M3U8
+            path.endsWith(".m3u8") || path.contains("/range/") -> VideoFormat.HLS to MimeTypes.APPLICATION_M3U8
             path.endsWith(".mpd") -> VideoFormat.DASH to MimeTypes.APPLICATION_MPD
             else -> VideoFormat.AUTO to null
         }
