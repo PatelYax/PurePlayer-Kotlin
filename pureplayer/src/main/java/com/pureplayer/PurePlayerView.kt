@@ -60,7 +60,7 @@ fun PurePlayerView(
     creditsStartSec: Double? = null,
     hasPreviousEpisode: Boolean = false,
     hasNextEpisode: Boolean = false,
-    maxHoldSeekRatePerSec: Float = 240f,
+    maxHoldSeekRatePerSec: Float = 120f,
     colors: PurePlayerPalette = LocalPurePlayerColors.current,
     castManager: PurePlayerCastManager? = null,
     onCastClick: (() -> Unit)? = null,

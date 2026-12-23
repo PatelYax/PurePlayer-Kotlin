@@ -275,6 +275,12 @@ fun MobilePlayerOverlay(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = true)
                     val startX = down.position.x
+                    val startY = down.position.y
+                    val edgeGuardPx = 48.dp.toPx()
+                    val isSystemEdge = startY < edgeGuardPx ||
+                        startY > containerHeight - edgeGuardPx ||
+                        startX < edgeGuardPx ||
+                        startX > containerWidth - edgeGuardPx
                     var draggingVertical = false
                     var isPinching = false
                     var zoomAccum = 1f
@@ -325,7 +331,7 @@ fun MobilePlayerOverlay(
 
                         val delta = change.positionChange()
                         totalDy += delta.y
-                        if (!isLocked && !draggingVertical && abs(totalDy) > touchSlop) {
+                        if (!isLocked && !isSystemEdge && !draggingVertical && abs(totalDy) > touchSlop) {
                             draggingVertical = true
                             cancelSeekBurst()
                             dragStartVal = if (startX < containerWidth / 2f) latestBrightness else latestState.volume

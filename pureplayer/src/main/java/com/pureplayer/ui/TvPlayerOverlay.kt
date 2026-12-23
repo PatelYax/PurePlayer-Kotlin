@@ -96,7 +96,7 @@ fun TvPlayerOverlay(
     hasPreviousEpisode: Boolean,
     hasNextEpisode: Boolean,
     isSettingsOpen: Boolean = false,
-    maxHoldSeekRatePerSec: Float = 240f,
+    maxHoldSeekRatePerSec: Float = 120f,
     onOpenSettings: (TrackSettingsMode) -> Unit,
     onExit: () -> Unit,
 ) {
@@ -248,17 +248,31 @@ fun TvPlayerOverlay(
                     if (controlsVisible && state.isPlaying) controlsActivity++
                     if (canShowPauseDetails && !showPauseDetails) pauseActivity++
 
-                    // Holding D-pad Left/Right when controls are hidden -> accelerating seek (useSeekGestures.ts)
-                    if (isSeekKey && dir != null && !controlsVisible && !showPauseDetails) {
-                        if (event.nativeKeyEvent.repeatCount > 0) {
-                            startHoldSeek(dir)
-                        } else if (holdArmJob == null && holdJob == null) {
-                            holdArmJob = scope.launch {
-                                delay(320L)
+                    // Holding D-pad Left/Right -> accelerating seek (even when overlay is visible)
+                    if (isSeekKey && dir != null && !showPauseDetails) {
+                        if (controlsVisible) {
+                            if (event.nativeKeyEvent.repeatCount > 0 || holdJob != null) {
                                 startHoldSeek(dir)
+                                return@onPreviewKeyEvent true
                             }
+                            if (holdArmJob == null) {
+                                holdArmJob = scope.launch {
+                                    delay(320L)
+                                    startHoldSeek(dir)
+                                }
+                            }
+                            return@onPreviewKeyEvent false
+                        } else {
+                            if (event.nativeKeyEvent.repeatCount > 0) {
+                                startHoldSeek(dir)
+                            } else if (holdArmJob == null && holdJob == null) {
+                                holdArmJob = scope.launch {
+                                    delay(320L)
+                                    startHoldSeek(dir)
+                                }
+                            }
+                            return@onPreviewKeyEvent true
                         }
-                        return@onPreviewKeyEvent true
                     }
                     return@onPreviewKeyEvent false
                 }
