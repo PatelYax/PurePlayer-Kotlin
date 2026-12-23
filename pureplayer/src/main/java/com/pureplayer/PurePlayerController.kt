@@ -19,6 +19,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.pureplayer.theme.isTvDevice
 import com.pureplayer.tracks.PreferredTracks
@@ -180,8 +181,26 @@ class PurePlayerController(
             .build()
 
         val dataSourceFactory = DefaultDataSource.Factory(context, httpDataSourceFactory)
+        val isEmu = android.os.Build.FINGERPRINT.contains("generic", true) ||
+            android.os.Build.FINGERPRINT.contains("emulator", true) ||
+            android.os.Build.HARDWARE.contains("goldfish", true) ||
+            android.os.Build.HARDWARE.contains("ranchu", true) ||
+            android.os.Build.MODEL.contains("Emulator", true) ||
+            android.os.Build.MODEL.contains("Android SDK built for", true)
         val renderersFactory = DefaultRenderersFactory(context)
             .setEnableDecoderFallback(true)
+            .apply {
+                if (isEmu) {
+                    setMediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+                        val all = MediaCodecSelector.DEFAULT.getDecoderInfos(
+                            mimeType,
+                            requiresSecureDecoder,
+                            requiresTunnelingDecoder,
+                        )
+                        all.filter { !it.name.contains("goldfish", ignoreCase = true) }.ifEmpty { all }
+                    }
+                }
+            }
 
         return ExoPlayer.Builder(context, renderersFactory)
             .setLoadControl(loadControl)
