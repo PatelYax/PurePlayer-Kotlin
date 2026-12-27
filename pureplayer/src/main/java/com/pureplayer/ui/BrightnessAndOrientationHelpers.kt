@@ -4,6 +4,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
@@ -17,7 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 
 private const val PREFS_NAME = "pureplayer_prefs"
 private const val KEY_BRIGHTNESS = "last_brightness"
-private const val MIN_BRIGHTNESS = 0.05f
+private const val MIN_BRIGHTNESS = 0.01f
 
 fun Context.findActivity(): Activity? {
     var ctx: Context? = this
@@ -69,7 +72,29 @@ fun rememberBrightnessController(enabled: Boolean): Pair<Float, (Float) -> Unit>
             }
         }
 
+        val observer = if (enabled && window != null) {
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    val sys = readSystemBrightness(context, null)
+                    brightness = sys
+                    prefs.edit().remove(KEY_BRIGHTNESS).apply()
+                    window.attributes = window.attributes.apply {
+                        screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    }
+                }
+            }.also { obs ->
+                runCatching {
+                    context.contentResolver.registerContentObserver(
+                        Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS),
+                        false,
+                        obs,
+                    )
+                }
+            }
+        } else null
+
         onDispose {
+            observer?.let { runCatching { context.contentResolver.unregisterContentObserver(it) } }
             if (enabled && window != null) {
                 window.attributes = window.attributes.apply {
                     screenBrightness = originalBrightness

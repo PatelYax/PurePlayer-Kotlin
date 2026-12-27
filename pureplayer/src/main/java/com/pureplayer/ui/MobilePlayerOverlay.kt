@@ -344,7 +344,7 @@ fun MobilePlayerOverlay(
                             val step = -delta.y / (containerHeight * 0.7f)
                             dragStartVal = (dragStartVal + step).coerceIn(0f, 1f)
                             if (startX < containerWidth / 2f) {
-                                val clamped = dragStartVal.coerceAtLeast(0.05f)
+                                val clamped = dragStartVal.coerceAtLeast(0.01f)
                                 onBrightnessChange(clamped)
                                 hudLabel = "Brightness" to clamped
                             } else {
@@ -616,13 +616,13 @@ fun MobilePlayerOverlay(
                                 .onSizeChanged { barHeightPx = it.height.toFloat().coerceAtLeast(1f) }
                                 .pointerInput(Unit) {
                                     detectTapGestures { offset ->
-                                        onBrightnessChange((1f - offset.y / barHeightPx).coerceIn(0.05f, 1f))
+                                        onBrightnessChange((1f - offset.y / barHeightPx).coerceIn(0.01f, 1f))
                                     }
                                 }
                                 .pointerInput(Unit) {
                                     detectVerticalDragGestures { change, _ ->
                                         change.consume()
-                                        onBrightnessChange((1f - change.position.y / barHeightPx).coerceIn(0.05f, 1f))
+                                        onBrightnessChange((1f - change.position.y / barHeightPx).coerceIn(0.01f, 1f))
                                     }
                                 },
                             contentAlignment = Alignment.Center,
@@ -638,7 +638,7 @@ fun MobilePlayerOverlay(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .fillMaxHeight(brightness.coerceIn(0.05f, 1f))
+                                        .fillMaxHeight(brightness.coerceIn(0.01f, 1f))
                                         .clip(RoundedCornerShape(4.dp))
                                         .background(colors.accent)
                                 )
