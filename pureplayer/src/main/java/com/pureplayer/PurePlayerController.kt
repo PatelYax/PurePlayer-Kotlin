@@ -76,6 +76,7 @@ data class PurePlayerState(
     val selectedSubtitleTrack: PureTrackInfo? = null,
     val videoQualities: List<Int> = emptyList(),
     val selectedQuality: VideoQualityOption = VideoQualityOption.Auto,
+    val isHdr: Boolean = false,
     val error: String? = null,
     val isFatalUnsupported: Boolean = false,
 )
@@ -315,6 +316,13 @@ class PurePlayerController(
                 applyPreferredTracks(audios, subs, heights)
             }
 
+            val hdrActive = videoGroups.any { g ->
+                (0 until g.length).any { idx ->
+                    val ct = g.getTrackFormat(idx).colorInfo?.colorTransfer
+                    (g.isTrackSelected(idx) || g.isSelected) &&
+                        (ct == C.COLOR_TRANSFER_ST2084 || ct == C.COLOR_TRANSFER_HLG)
+                }
+            }
             _state.update {
                 it.copy(
                     audioTracks = audios,
@@ -322,6 +330,7 @@ class PurePlayerController(
                     selectedAudioTrack = audios.firstOrNull { t -> t.isSelected },
                     selectedSubtitleTrack = subs.firstOrNull { t -> t.isSelected },
                     videoQualities = heights,
+                    isHdr = hdrActive,
                 )
             }
         }

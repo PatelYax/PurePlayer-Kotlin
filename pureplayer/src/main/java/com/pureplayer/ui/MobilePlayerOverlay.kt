@@ -429,12 +429,21 @@ fun MobilePlayerOverlay(
                     tint = colors.accent,
                     modifier = Modifier.size(18.dp),
                 )
-                Text(
-                    text = "$label: ${(level * 100).toInt()}%",
-                    color = colors.text,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Column {
+                    Text(
+                        text = "$label: ${(level * 100).toInt()}%",
+                        color = colors.text,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (label == "Brightness" && state.isHdr) {
+                        Text(
+                            text = "HDR • Limited by system tone-mapping",
+                            color = colors.text.copy(alpha = 0.65f),
+                            fontSize = 10.sp,
+                        )
+                    }
+                }
             }
         }
 
