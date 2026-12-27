@@ -6,10 +6,11 @@ Standalone **Kotlin Android Library (`com.pureplayer`)** built with **Jetpack Me
 
 ## Features
 
-- **4K Remux & Dolby Vision Buffer Management:** Custom `DefaultLoadControl` (`96 MB` cap on TV, `128 MB` cap on Mobile, `30,000 ms` min/max buffer, `2,000 ms` playback/rebuffer threshold) in `PurePlayerController`.
+- **4K Remux & Dolby Vision Buffer Management:** Custom `DefaultLoadControl` (`96 MB` cap on TV, `128 MB` cap on Mobile, `15,000 ms` min / `50,000 ms` max buffer, `1,500 ms` playback start / `3,000 ms` rebuffer threshold, `10,000 ms` back-buffer) in `PurePlayerController`, plus automatic emulator `goldfish` decoder fallback.
 - **Adaptive Mobile & TV UI (`PurePlayerView`):**
-  - **Mobile:** Left/right vertical brightness & volume swipe gestures, interactive brightness bar (defaults to system brightness + persisted preference), instant multi-tap `-10s` / `+10s` burst seek, horizontal scrub bar, lock controls, aspect ratio toggle (`Fit` / `Fill` / `Zoom`), and automatic landscape orientation.
-  - **Android TV / Google TV:** D-pad short-press `-10s` / `+10s` burst seek and accelerating hold-seek (`16s/s` up to configurable `maxHoldSeekRatePerSec`), radial-gradient focus glow, `PosterLoadingOverlay`, `PauseDetailsOverlay`, and `Dialog`-isolated `TrackSettingsSheet`.
+  - **Mobile:** Left/right vertical brightness & volume swipe gestures (with `48.dp` system-edge guard so edge swipes for nav/status bars don't alter brightness/volume), interactive brightness bar (defaults to system brightness + persisted preference), pinch-to-zoom, instant multi-tap `-10s` / `+10s` burst seek, horizontal scrub bar, lock controls, aspect ratio toggle (`Fit` / `Fill` / `Zoom`), and automatic landscape orientation.
+  - **Android TV / Google TV:** D-pad short-press `-10s` / `+10s` burst seek and accelerating hold-seek (works even while overlay is visible, `16s/s` up to configurable `maxHoldSeekRatePerSec = 120f`), radial-gradient focus glow, `PosterLoadingOverlay`, `PauseDetailsOverlay`, and `Dialog`-isolated `TrackSettingsSheet`.
+- **Material 3 Expressive Support (`useMaterial3`):** Defaults to `useMaterial3 = true` for the M3 shape-morphing `LoadingIndicator` on buffering/loading overlays, or pass `useMaterial3 = false` to use the classic `CircularProgressIndicator`. Supports Android 7.0+ (`minSdk = 24`).
 - **Track Selection & Automatic Fallback:**
   - Inspects and selects **Audio**, **Subtitles**, **Video Quality**, and **Playback Speed** (`0.5x`–`2.0x`).
   - Supports `PreferredTracks` auto-selection on load (falling back to closest supported quality or first supported audio track) and a `4000 ms` error guard that automatically reverts unsupported audio/quality selections.
@@ -53,17 +54,17 @@ Keeping submodules under `submodules/` keeps external libraries separate from yo
    ```
 
 3. **Align `gradle/libs.versions.toml` in your host app:**
-   `:pureplayer` uses `libs.*` from the root version catalog (`agp = "8.7.3"`, `kotlin = "2.1.0"`, `media3 = "1.5.1"`, `composeBom = "2025.02.00"`, `tv-material = "1.0.0"`). Ensure your host `gradle/libs.versions.toml` defines:
+   `:pureplayer` uses `libs.*` from the root version catalog (`compileSdk = 37`, `minSdk = 24`, `media3 = "1.5.1"`, `composeMaterial3 = "1.5.0"`, `tv-material = "1.0.1"`). Ensure your host `gradle/libs.versions.toml` defines:
    ```toml
    [versions]
-   agp = "8.7.3"
-   kotlin = "2.1.0"
-   coreKtx = "1.15.0"
+   agp = "9.2.1"
+   kotlin = "2.1.20"
+   coreKtx = "1.16.0"
    media3 = "1.5.1"
-   composeBom = "2025.02.00"
-   lifecycleRuntimeKtx = "2.8.7"
-   composeMaterial3 = "1.3.1"
-   tv-material = "1.0.0"
+   composeBom = "2025.05.00"
+   lifecycleRuntimeKtx = "2.9.0"
+   material3 = "1.5.0"
+   tv-material = "1.0.1"
 
    [libraries]
    androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -75,7 +76,7 @@ Keeping submodules under `submodules/` keeps external libraries separate from yo
    media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
    media3-cast = { group = "androidx.media3", name = "media3-cast", version.ref = "media3" }
    androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
-   androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "composeMaterial3" }
+   androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
    tv-material = { group = "androidx.tv", name = "tv-material", version.ref = "tv-material" }
    ```
 
@@ -175,6 +176,8 @@ PurePlayerView(
     ),
     hasPreviousEpisode = false,
     hasNextEpisode = true,
+    useMaterial3 = true, // true: M3 morphing LoadingIndicator; false: classic CircularProgressIndicator
+    maxHoldSeekRatePerSec = 120f,
     onExit = { /* navigate back */ },
 )
 ```

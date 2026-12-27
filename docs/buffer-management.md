@@ -9,26 +9,16 @@ PurePlayer implements custom buffer management to optimize playback of high-bitr
 
 ## Implementation Details
 
-The buffer configuration uses ExoPlayer's `LoadControl` with custom parameters:
+The buffer configuration uses ExoPlayer's `DefaultLoadControl` with custom parameters in `PurePlayerController`:
 
 ```kotlin
-val TV_BUFFER_OPTIONS = LoadControl(
-    minBufferMs = 2000,
-    maxBufferMs = 30000,
-    bufferForPlaybackMs = 2000,
-    bufferForPlaybackAfterRebufferMs = 5000,
-    targetBufferBytes = 96 * 1024 * 1024, // 96 MB
-    prioritizeTimeOverSizeThreshold = false
-)
-
-val MOBILE_BUFFER_OPTIONS = LoadControl(
-    minBufferMs = 2000,
-    maxBufferMs = 30000,
-    bufferForPlaybackMs = 2000,
-    bufferForPlaybackAfterRebufferMs = 5000,
-    targetBufferBytes = 128 * 1024 * 1024, // 128 MB
-    prioritizeTimeOverSizeThreshold = false
-)
+const val TV_BUFFER_BYTES = 96 * 1024 * 1024      // 96 MB
+const val MOBILE_BUFFER_BYTES = 128 * 1024 * 1024 // 128 MB
+const val MIN_BUFFER_DURATION_MS = 15_000
+const val MAX_BUFFER_DURATION_MS = 50_000
+const val PLAYBACK_BUFFER_MS = 1_500
+const val REBUFFER_MS = 3_000
+// Plus .setBackBuffer(10_000, true) and .setPrioritizeTimeOverSizeThresholds(true)
 ```
 
 ## Rationale

@@ -29,7 +29,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -97,6 +99,7 @@ fun TvPlayerOverlay(
     hasNextEpisode: Boolean,
     isSettingsOpen: Boolean = false,
     maxHoldSeekRatePerSec: Float = 120f,
+    useMaterial3: Boolean = true,
     onOpenSettings: (TrackSettingsMode) -> Unit,
     onExit: () -> Unit,
 ) {
@@ -354,10 +357,18 @@ fun TvPlayerOverlay(
             }
     ) {
         if (isLoading && !controlsVisible && !showPauseDetails) {
-            CircularProgressIndicator(
-                color = colors.accent,
-                modifier = Modifier.align(Alignment.Center),
-            )
+            if (useMaterial3) {
+                @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+                LoadingIndicator(
+                    color = colors.accent,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            } else {
+                CircularProgressIndicator(
+                    color = colors.accent,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
         } else if (state.error != null && !controlsVisible && !showPauseDetails) {
             Text(
                 text = state.error,
@@ -509,7 +520,12 @@ fun TvPlayerOverlay(
                 ) {
                     when {
                         isLoading -> {
-                            CircularProgressIndicator(color = colors.accent)
+                            if (useMaterial3) {
+                                @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+                                LoadingIndicator(color = colors.accent)
+                            } else {
+                                CircularProgressIndicator(color = colors.accent)
+                            }
                         }
                         state.error != null -> {
                             Text(

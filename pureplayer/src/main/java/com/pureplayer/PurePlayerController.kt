@@ -5,8 +5,10 @@ import android.media.AudioManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -21,6 +23,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaSession
 import com.pureplayer.theme.isTvDevice
 import com.pureplayer.tracks.PreferredTracks
 import com.pureplayer.tracks.PureTrackInfo
@@ -74,6 +77,7 @@ data class PurePlayerState(
     val videoQualities: List<Int> = emptyList(),
     val selectedQuality: VideoQualityOption = VideoQualityOption.Auto,
     val error: String? = null,
+    val isFatalUnsupported: Boolean = false,
 )
 
 /**
@@ -167,6 +171,12 @@ class PurePlayerController(
 
     val exoPlayer: ExoPlayer = buildExoPlayer()
 
+    private val mediaSession: MediaSession? = runCatching {
+        MediaSession.Builder(context.applicationContext, exoPlayer)
+            .setId("pureplayer_${System.identityHashCode(this)}")
+            .build()
+    }.getOrNull()
+
     private fun buildExoPlayer(): ExoPlayer {
         val targetBytes = if (isTv) TV_BUFFER_BYTES else MOBILE_BUFFER_BYTES
         val loadControl = DefaultLoadControl.Builder()
@@ -204,13 +214,19 @@ class PurePlayerController(
                 }
             }
 
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+
         return ExoPlayer.Builder(context, renderersFactory)
             .setLoadControl(loadControl)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setAudioAttributes(audioAttributes, true)
+            .setHandleAudioBecomingNoisy(true)
             .build().apply {
                 setSeekParameters(SeekParameters.PREVIOUS_SYNC)
                 setWakeMode(C.WAKE_MODE_NETWORK)
-                setHandleAudioBecomingNoisy(true)
             }
     }
 
@@ -235,9 +251,14 @@ class PurePlayerController(
             }
 
             _state.update {
+                val nextPlaybackState = if (mapped == PurePlaybackState.IDLE && it.playbackState == PurePlaybackState.ERROR) {
+                    PurePlaybackState.ERROR
+                } else {
+                    mapped
+                }
                 it.copy(
-                    playbackState = mapped,
-                    isBuffering = isBuffering,
+                    playbackState = nextPlaybackState,
+                    isBuffering = if (nextPlaybackState == PurePlaybackState.ERROR) false else isBuffering,
                     ended = isEnded,
                     durationMs = dur ?: it.durationMs,
                 )
@@ -265,6 +286,29 @@ class PurePlayerController(
             val audios = TrackSelectionHelper.getAudioTracks(tracks)
             val subs = TrackSelectionHelper.getSubtitleTracks(tracks)
             val heights = TrackSelectionHelper.getVideoHeights(tracks)
+
+            val videoGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+            val hasUnsupportedVideoOnly = videoGroups.isNotEmpty() && videoGroups.none { g ->
+                (0 until g.length).any { idx -> g.isTrackSupported(idx) }
+            }
+            val hasUnsupportedAudioOnly = audios.isNotEmpty() && audios.none { it.isSupported }
+            if (hasUnsupportedVideoOnly || hasUnsupportedAudioOnly) {
+                val msg = when {
+                    hasUnsupportedVideoOnly && hasUnsupportedAudioOnly -> "Video and audio formats are not supported on this device."
+                    hasUnsupportedVideoOnly -> "No supported video track available on this device."
+                    else -> "No supported audio channel available on this device."
+                }
+                exoPlayer.stop()
+                _state.update {
+                    it.copy(
+                        playbackState = PurePlaybackState.ERROR,
+                        isBuffering = false,
+                        error = msg,
+                        isFatalUnsupported = true,
+                    )
+                }
+                return
+            }
 
             if (!preferredTracksApplied && (audios.isNotEmpty() || subs.isNotEmpty() || heights.isNotEmpty())) {
                 preferredTracksApplied = true
@@ -322,11 +366,25 @@ class PurePlayerController(
                 return
             }
 
+            val errName = error.errorCodeName
+            val fullMsg = "${errName}: ${error.message.orEmpty()} ${error.cause?.message.orEmpty()}".lowercase()
+            val isDecoderUnsupported = error.errorCode in setOf(
+                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+                PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+                PlaybackException.ERROR_CODE_DECODING_FAILED,
+                PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+                PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+                PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+            ) || fullMsg.contains("no_exceeds_capabilities") ||
+                fullMsg.contains("no_unsupported_type") ||
+                fullMsg.contains("format_supported=no")
+
             _state.update {
                 it.copy(
                     playbackState = PurePlaybackState.ERROR,
                     isBuffering = false,
                     error = error.localizedMessage ?: "Playback failed",
+                    isFatalUnsupported = isDecoderUnsupported,
                 )
             }
         }
@@ -391,6 +449,9 @@ class PurePlayerController(
         autoPlay: Boolean = true,
         preferredTracks: PreferredTracks? = null,
         autoFixSeekIndex: Boolean = false,
+        mediaTitle: String? = null,
+        mediaSubtitle: String? = null,
+        artworkUrl: String? = null,
     ) {
         currentUri = uri
         currentHeaders = headers
@@ -415,18 +476,33 @@ class PurePlayerController(
             scope.launch {
                 val repair = PurePlayerMkvFixer.repairAsync(context, uri, replaceInPlace = true)
                 val finalUri = if (repair.success) repair.fixedUri else uri
-                prepareAndPlay(finalUri, headers, autoPlay)
+                prepareAndPlay(finalUri, headers, autoPlay, mediaTitle, mediaSubtitle, artworkUrl)
             }
         } else {
-            prepareAndPlay(uri, headers, autoPlay)
+            prepareAndPlay(uri, headers, autoPlay, mediaTitle, mediaSubtitle, artworkUrl)
         }
     }
 
-    private fun prepareAndPlay(uri: String, headers: Map<String, String>, autoPlay: Boolean) {
+    private fun prepareAndPlay(
+        uri: String,
+        headers: Map<String, String>,
+        autoPlay: Boolean,
+        mediaTitle: String? = null,
+        mediaSubtitle: String? = null,
+        artworkUrl: String? = null,
+    ) {
         httpDataSourceFactory.setDefaultRequestProperties(headers)
         val parsed = VideoUrlParser.fromUri(uri, headers)
+        val metadata = MediaMetadata.Builder()
+            .apply {
+                if (!mediaTitle.isNullOrBlank()) setTitle(mediaTitle)
+                if (!mediaSubtitle.isNullOrBlank()) setSubtitle(mediaSubtitle)
+                if (!artworkUrl.isNullOrBlank()) setArtworkUri(Uri.parse(artworkUrl))
+            }
+            .build()
         val mediaItem = MediaItem.Builder()
             .setUri(Uri.parse(parsed.uri))
+            .setMediaMetadata(metadata)
             .apply { if (parsed.mimeType != null) setMimeType(parsed.mimeType) }
             .build()
 
@@ -608,6 +684,7 @@ class PurePlayerController(
         saveProgress("exit")
         progressJob?.cancel()
         exoPlayer.removeListener(playerListener)
+        runCatching { mediaSession?.release() }
         exoPlayer.release()
         scope.cancel()
     }

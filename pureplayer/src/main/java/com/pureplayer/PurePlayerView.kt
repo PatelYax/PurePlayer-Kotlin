@@ -61,6 +61,7 @@ fun PurePlayerView(
     hasPreviousEpisode: Boolean = false,
     hasNextEpisode: Boolean = false,
     maxHoldSeekRatePerSec: Float = 120f,
+    useMaterial3: Boolean = true,
     colors: PurePlayerPalette = LocalPurePlayerColors.current,
     castManager: PurePlayerCastManager? = null,
     onCastClick: (() -> Unit)? = null,
@@ -84,6 +85,14 @@ fun PurePlayerView(
     LaunchedEffect(state.playbackState, state.isPlaying) {
         if (state.playbackState == PurePlaybackState.READY || state.isPlaying) {
             hasStarted = true
+        }
+    }
+
+    LaunchedEffect(state.playbackState, state.error, state.isFatalUnsupported) {
+        if (state.isFatalUnsupported || (!hasStarted && state.playbackState == PurePlaybackState.ERROR)) {
+            val msg = state.error ?: "Selected audio/video format is not supported on this device."
+            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+            onExit()
         }
     }
 
@@ -184,6 +193,7 @@ fun PurePlayerView(
                 hasNextEpisode = hasNextEpisode,
                 isSettingsOpen = activeSettingsMode != null,
                 maxHoldSeekRatePerSec = maxHoldSeekRatePerSec,
+                useMaterial3 = useMaterial3,
                 onOpenSettings = { activeSettingsMode = it },
                 onExit = onExit,
             )
@@ -207,6 +217,7 @@ fun PurePlayerView(
                 onSetResizeMode = { resizeMode = it },
                 castAvailable = castAvailable,
                 isCasting = isCasting,
+                useMaterial3 = useMaterial3,
                 onCastClick = { onCastClick?.invoke() },
                 skipIntro = skipIntro,
                 timedActions = timedActions,

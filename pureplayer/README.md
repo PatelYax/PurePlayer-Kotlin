@@ -4,12 +4,12 @@ A standalone Kotlin Android video player built on Jetpack Media3 and Jetpack Com
 
 ## Features
 
-- ✅ 4K Remux & Dolby Vision support with optimized buffer management (96MB/128MB caps)
-- ✅ HLS, DASH, MP4 playback via ExoPlayer
-- ✅ Audio/Subtitle track switching
+- ✅ 4K Remux & Dolby Vision support with optimized buffer management (`96 MB` TV / `128 MB` Mobile caps)
+- ✅ HLS, DASH, MP4, and `/range/` disguised HLS playback via Media3 ExoPlayer
+- ✅ Audio/Subtitle track switching & resolution persistence
 - ✅ Google Cast integration
-- ✅ Android TV D-pad navigation support
-- ✅ Dark theme UI
+- ✅ Android TV D-pad navigation & hold-seek support
+- ✅ Customizable `PurePlayerPalette` + optional `useMaterial3` Expressive morphing `LoadingIndicator` (`minSdk = 24`)
 
 ## Usage
 
