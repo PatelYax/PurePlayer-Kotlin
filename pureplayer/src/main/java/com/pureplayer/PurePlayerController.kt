@@ -79,9 +79,10 @@ data class PurePlayerState(
 /**
  * PurePlayerController - Media3 ExoPlayer engine matching `usePurePlayer.ts`.
  *
- * Uses custom `DefaultLoadControl` (96 MB TV / 128 MB Mobile, 30s min/max buffer, 2s playback threshold)
- * for smooth 4K Remux & Dolby Vision playback, custom HTTP headers, track selection,
- * `initialPositionMs` resume, 15s checkpoints, and IntroDB / episode callbacks.
+ * Uses custom `DefaultLoadControl` (96 MB TV / 128 MB Mobile, 15s min / 50s max buffer,
+ * 1.5s playback start / 3s rebuffer threshold, 10s back-buffer) for smooth 4K Remux &
+ * Dolby Vision playback, custom HTTP headers, track selection, `initialPositionMs` resume,
+ * 15s checkpoints, and IntroDB / episode callbacks.
  */
 @OptIn(UnstableApi::class)
 class PurePlayerController(
@@ -96,12 +97,12 @@ class PurePlayerController(
     var previousEpisodeUrl: String? = null,
 ) {
     companion object {
-        const val TV_BUFFER_BYTES = 24 * 1024 * 1024
-        const val MOBILE_BUFFER_BYTES = 48 * 1024 * 1024
-        const val MIN_BUFFER_DURATION_MS = 12_000
-        const val MAX_BUFFER_DURATION_MS = 25_000
+        const val TV_BUFFER_BYTES = 96 * 1024 * 1024
+        const val MOBILE_BUFFER_BYTES = 128 * 1024 * 1024
+        const val MIN_BUFFER_DURATION_MS = 15_000
+        const val MAX_BUFFER_DURATION_MS = 50_000
         const val PLAYBACK_BUFFER_MS = 1_500
-        const val REBUFFER_MS = 2_500
+        const val REBUFFER_MS = 3_000
         const val CHECKPOINT_INTERVAL_MS = 15_000L
     }
 
@@ -176,6 +177,7 @@ class PurePlayerController(
                 PLAYBACK_BUFFER_MS,
                 REBUFFER_MS,
             )
+            .setBackBuffer(10_000, true)
             .setTargetBufferBytes(targetBytes)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
