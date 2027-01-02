@@ -238,8 +238,10 @@ fun MobilePlayerOverlay(
         }
     }
 
-    LaunchedEffect(state.isPlaying, state.isBuffering, isLocked, isScrubbing, pauseMetadata) {
-        if (!state.isPlaying && !state.isBuffering && !isLocked && !isScrubbing && pauseMetadata != null) {
+    LaunchedEffect(state.isPlaying, state.isBuffering, state.playbackState, isLocked, isScrubbing, pauseMetadata) {
+        if (!state.isPlaying && !state.isBuffering && state.playbackState != PurePlaybackState.LOADING &&
+            !isLocked && !isScrubbing && pauseMetadata != null
+        ) {
             delay(2500)
             if (!state.isPlaying && !isScrubbing) {
                 controlsVisible = false

@@ -210,6 +210,7 @@ fun TvPlayerOverlay(
     }
 
     val canShowPauseDetails = !state.isPlaying && !state.isBuffering &&
+        state.playbackState != PurePlaybackState.LOADING &&
         !state.ended && state.error == null && pauseMetadata != null && pendingTargetMs == null
 
     LaunchedEffect(canShowPauseDetails, pauseActivity) {
