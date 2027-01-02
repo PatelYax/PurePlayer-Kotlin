@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.pureplayer.PurePlayerState
+import com.pureplayer.cast.CastTrackInfo
 import com.pureplayer.theme.PurePlayerColors
 import com.pureplayer.tracks.PureTrackInfo
 import com.pureplayer.tracks.VideoQualityOption
@@ -70,6 +71,11 @@ fun TrackSettingsSheet(
     mode: TrackSettingsMode,
     state: PurePlayerState,
     isTv: Boolean,
+    castMode: Boolean = false,
+    castAudioTracks: List<CastTrackInfo> = emptyList(),
+    castSubtitleTracks: List<CastTrackInfo> = emptyList(),
+    onSelectCastAudio: (Long) -> Unit = {},
+    onSelectCastSubtitle: (Long?) -> Unit = {},
     onSelectAudio: (PureTrackInfo) -> Unit,
     onSelectSubtitle: (PureTrackInfo?) -> Unit,
     onSelectQuality: (VideoQualityOption) -> Unit,
@@ -88,7 +94,20 @@ fun TrackSettingsSheet(
     }
 
     val items: List<SheetItem> = when (mode) {
-        TrackSettingsMode.AUDIO -> {
+        TrackSettingsMode.AUDIO -> if (castMode) {
+            castAudioTracks.mapIndexed { idx, track ->
+                SheetItem(
+                    key = "ca_${track.id}_$idx",
+                    label = track.label,
+                    selected = track.isSelected,
+                    isPreferred = track.isSelected,
+                    onClick = {
+                        onSelectCastAudio(track.id)
+                        onDismiss()
+                    },
+                )
+            }
+        } else {
             state.audioTracks.mapIndexed { idx, track ->
                 val isSel = track.isSelected ||
                     (state.selectedAudioTrack == null && idx == 0)
@@ -105,7 +124,37 @@ fun TrackSettingsSheet(
             }
         }
 
-        TrackSettingsMode.SUBTITLES -> {
+        TrackSettingsMode.SUBTITLES -> if (castMode) {
+            val offSelected = castSubtitleTracks.none { it.isSelected }
+            buildList {
+                add(
+                    SheetItem(
+                        key = "csub_off",
+                        label = "Off",
+                        selected = offSelected,
+                        isPreferred = offSelected,
+                        onClick = {
+                            onSelectCastSubtitle(null)
+                            onDismiss()
+                        },
+                    )
+                )
+                castSubtitleTracks.forEachIndexed { idx, track ->
+                    add(
+                        SheetItem(
+                            key = "cs_${track.id}_$idx",
+                            label = track.label,
+                            selected = track.isSelected,
+                            isPreferred = track.isSelected,
+                            onClick = {
+                                onSelectCastSubtitle(track.id)
+                                onDismiss()
+                            },
+                        )
+                    )
+                }
+            }
+        } else {
             val offSelected = state.selectedSubtitleTrack == null
             buildList {
                 add(

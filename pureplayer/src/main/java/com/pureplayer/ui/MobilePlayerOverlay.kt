@@ -100,6 +100,13 @@ fun MobilePlayerOverlay(
     onSetResizeMode: (ResizeModeLabel) -> Unit = {},
     castAvailable: Boolean,
     isCasting: Boolean,
+    castDeviceName: String? = null,
+    castIsPlaying: Boolean = true,
+    castAudioCount: Int = 0,
+    castSubtitleCount: Int = 0,
+    onCastPlayPause: () -> Unit = {},
+    onCastSeekBy: (Long) -> Unit = {},
+    onStopCasting: () -> Unit = {},
     onCastClick: () -> Unit,
     skipIntro: PureSkipIntro? = null,
     timedActions: List<PureTimedAction> = emptyList(),
@@ -231,15 +238,19 @@ fun MobilePlayerOverlay(
 
         // Timed action evaluation handled by resolveActiveTimedAction above
 
-    LaunchedEffect(controlsVisible, state.isPlaying, isScrubbing) {
+    LaunchedEffect(controlsVisible, state.isPlaying, isScrubbing, isCasting) {
+        if (isCasting) {
+            controlsVisible = true
+            return@LaunchedEffect
+        }
         if (controlsVisible && state.isPlaying && !isScrubbing) {
             delay(3500)
             controlsVisible = false
         }
     }
 
-    LaunchedEffect(state.isPlaying, state.isBuffering, state.playbackState, isLocked, isScrubbing, pauseMetadata) {
-        if (!state.isPlaying && !state.isBuffering && state.playbackState != PurePlaybackState.LOADING &&
+    LaunchedEffect(state.isPlaying, state.isBuffering, state.playbackState, isLocked, isScrubbing, pauseMetadata, isCasting) {
+        if (!isCasting && !state.isPlaying && !state.isBuffering && state.playbackState != PurePlaybackState.LOADING &&
             !isLocked && !isScrubbing && pauseMetadata != null
         ) {
             delay(2500)
@@ -271,6 +282,7 @@ fun MobilePlayerOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .then(if (isCasting) Modifier.background(Color.Black) else Modifier)
             .onSizeChanged {
                 containerWidth = it.width.toFloat().coerceAtLeast(1f)
                 containerHeight = it.height.toFloat().coerceAtLeast(1f)
@@ -574,21 +586,34 @@ fun MobilePlayerOverlay(
                                 Icon(PurePlayerIcons.Next, "Next", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
                             }
                         }
-                        IconButton(onClick = { onOpenSettings(TrackSettingsMode.SUBTITLES) }) {
-                            Icon(PurePlayerIcons.Subtitles, "Subtitles", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
-                        }
-                        if (state.audioTracks.size > 1) {
-                            IconButton(onClick = { onOpenSettings(TrackSettingsMode.AUDIO) }) {
-                                Icon(PurePlayerIcons.Audio, "Audio", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                        if (isCasting) {
+                            if (castSubtitleCount > 0) {
+                                IconButton(onClick = { onOpenSettings(TrackSettingsMode.SUBTITLES) }) {
+                                    Icon(PurePlayerIcons.Subtitles, "Subtitles", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                                }
                             }
-                        }
-                        if (state.videoQualities.size > 1) {
-                            IconButton(onClick = { onOpenSettings(TrackSettingsMode.QUALITY) }) {
-                                Icon(PurePlayerIcons.Quality, "Quality", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                            if (castAudioCount > 1) {
+                                IconButton(onClick = { onOpenSettings(TrackSettingsMode.AUDIO) }) {
+                                    Icon(PurePlayerIcons.Audio, "Audio", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                                }
                             }
-                        }
-                        IconButton(onClick = { onOpenSettings(TrackSettingsMode.SPEED) }) {
-                            Icon(PurePlayerIcons.Speed, "Playback Speed", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                        } else {
+                            IconButton(onClick = { onOpenSettings(TrackSettingsMode.SUBTITLES) }) {
+                                Icon(PurePlayerIcons.Subtitles, "Subtitles", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                            }
+                            if (state.audioTracks.size > 1) {
+                                IconButton(onClick = { onOpenSettings(TrackSettingsMode.AUDIO) }) {
+                                    Icon(PurePlayerIcons.Audio, "Audio", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                                }
+                            }
+                            if (state.videoQualities.size > 1) {
+                                IconButton(onClick = { onOpenSettings(TrackSettingsMode.QUALITY) }) {
+                                    Icon(PurePlayerIcons.Quality, "Quality", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                                }
+                            }
+                            IconButton(onClick = { onOpenSettings(TrackSettingsMode.SPEED) }) {
+                                Icon(PurePlayerIcons.Speed, "Playback Speed", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                            }
                         }
                         if (castAvailable) {
                             IconButton(onClick = onCastClick) {
@@ -600,17 +625,19 @@ fun MobilePlayerOverlay(
                                 )
                             }
                         }
-                        IconButton(onClick = onCycleResizeMode) {
-                            Icon(Icons.Default.AspectRatio, resizeMode.label, tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
-                        }
-                        IconButton(onClick = { isLocked = true }) {
-                            Icon(PurePlayerIcons.Lock, "Lock", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                        if (!isCasting) {
+                            IconButton(onClick = onCycleResizeMode) {
+                                Icon(Icons.Default.AspectRatio, resizeMode.label, tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                            }
+                            IconButton(onClick = { isLocked = true }) {
+                                Icon(PurePlayerIcons.Lock, "Lock", tint = colors.text.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                            }
                         }
                     }
                 }
 
-                // Left-side Brightness Bar
-                if (!isLoading && state.error == null) {
+                // Left-side Brightness Bar (hidden while casting)
+                if (!isCasting && !isLoading && state.error == null) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.CenterStart)
@@ -670,7 +697,7 @@ fun MobilePlayerOverlay(
                     contentAlignment = Alignment.Center,
                 ) {
                     when {
-                        isLoading -> {
+                        isLoading && !isCasting -> {
                             if (useMaterial3) {
                                 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
                                 LoadingIndicator(color = colors.accent)
@@ -687,6 +714,41 @@ fun MobilePlayerOverlay(
                             )
                         }
                         seekFeedback == null -> {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                if (isCasting) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(20.dp))
+                                            .background(Color.Black.copy(alpha = 0.72f))
+                                            .border(1.dp, colors.accent.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Cast,
+                                            contentDescription = null,
+                                            tint = colors.accent,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = "Casting to ${castDeviceName ?: "TV"}",
+                                            color = colors.text,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            text = "• Stop",
+                                            color = colors.accent,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.clickable { onStopCasting() },
+                                        )
+                                    }
+                                }
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -696,7 +758,7 @@ fun MobilePlayerOverlay(
                                     icon = PurePlayerIcons.BackwardChevrons,
                                     stepLabel = "-10",
                                     contentDescription = "Back 10 seconds",
-                                    onClick = { queueSeekStep(-1) },
+                                    onClick = { if (isCasting) onCastSeekBy(-10_000L) else queueSeekStep(-1) },
                                 )
 
                                 Box(
@@ -707,17 +769,24 @@ fun MobilePlayerOverlay(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
                                         ) {
-                                            if (state.ended) controller.replay() else controller.togglePlayPause()
+                                            if (isCasting) {
+                                                onCastPlayPause()
+                                            } else if (state.ended) {
+                                                controller.replay()
+                                            } else {
+                                                controller.togglePlayPause()
+                                            }
                                         },
                                     contentAlignment = Alignment.Center,
                                 ) {
+                                    val showPauseIcon = if (isCasting) castIsPlaying else state.isPlaying
                                     Icon(
                                         imageVector = when {
-                                            state.ended -> Icons.Default.Replay
-                                            state.isPlaying -> PurePlayerIcons.Pause
+                                            !isCasting && state.ended -> Icons.Default.Replay
+                                            showPauseIcon -> PurePlayerIcons.Pause
                                             else -> PurePlayerIcons.Play
                                         },
-                                        contentDescription = if (state.isPlaying) "Pause" else "Play",
+                                        contentDescription = if (showPauseIcon) "Pause" else "Play",
                                         tint = colors.text.copy(alpha = 0.9f),
                                         modifier = Modifier.size(38.dp),
                                     )
@@ -727,40 +796,43 @@ fun MobilePlayerOverlay(
                                     icon = PurePlayerIcons.ForwardChevrons,
                                     stepLabel = "+10",
                                     contentDescription = "Forward 10 seconds",
-                                    onClick = { queueSeekStep(1) },
+                                    onClick = { if (isCasting) onCastSeekBy(10_000L) else queueSeekStep(1) },
                                 )
+                            }
                             }
                         }
                     }
                 }
 
-                // Bottom Sleek Seekbar + Times
-                SleekSeekBar(
-                    positionMs = state.positionMs,
-                    durationMs = state.durationMs,
-                    isScrubbing = isScrubbing,
-                    scrubPositionMs = scrubPositionMs,
-                    onScrubStart = { pos ->
-                        isScrubbing = true
-                        scrubPositionMs = pos
-                    },
-                    onScrubMove = { pos ->
-                        scrubPositionMs = pos
-                    },
-                    onScrubEnd = { pos ->
-                        isScrubbing = false
-                        controller.seekToMs(pos.toLong())
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.BottomCenter)
-                        .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(
-                                WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
+                // Bottom Sleek Seekbar + Times (hidden while casting)
+                if (!isCasting) {
+                    SleekSeekBar(
+                        positionMs = state.positionMs,
+                        durationMs = state.durationMs,
+                        isScrubbing = isScrubbing,
+                        scrubPositionMs = scrubPositionMs,
+                        onScrubStart = { pos ->
+                            isScrubbing = true
+                            scrubPositionMs = pos
+                        },
+                        onScrubMove = { pos ->
+                            scrubPositionMs = pos
+                        },
+                        onScrubEnd = { pos ->
+                            isScrubbing = false
+                            controller.seekToMs(pos.toLong())
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.BottomCenter)
+                            .windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(
+                                    WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
+                                )
                             )
-                        )
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                )
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                    )
+                }
             }
         }
 

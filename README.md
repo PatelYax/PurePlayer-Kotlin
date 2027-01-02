@@ -15,7 +15,10 @@ Standalone **Kotlin Android Library (`com.pureplayer`)** built with **Jetpack Me
   - Inspects and selects **Audio**, **Subtitles**, **Video Quality**, and **Playback Speed** (`0.5x`–`2.0x`).
   - Supports `PreferredTracks` auto-selection on load (falling back to closest supported quality or first supported audio track) and a `4000 ms` error guard that automatically reverts unsupported audio/quality selections.
 - **OTT Hooks:** `initialPositionMs` resume, `15 s` `onCheckpoint`, `onSaveProgress`, `onTracksChanged`, `introStartSec` / `introEndSec` / `creditsStartSec` timed `SkipTimedButton`, and `onNextEpisode` / `onPreviousEpisode`.
-- **Google Cast & Local Server:** `PurePlayerCastManager` + `PurePlayerLocalCastServer` (HTTP Range server for `file://` and `content://` media).
+- **Google Cast & Local Proxy Server:**
+  - `PurePlayerCastManager` uses direct `CastContext` + `SessionManagerListener<CastSession>` + `RemoteMediaClient` (avoiding Media3 `CastPlayer` timeline crashes), exposes `CastTrackInfo` for Cast Audio/Subtitle switching, syncs playback progress every `10s` even when locked, and emits `castEnded` on `IDLE_REASON_FINISHED`.
+  - `PurePlayerLocalCastServer` prioritizes the phone's Wi-Fi LAN IP, handles CORS preflight & HTTP `Range` requests, rewrites HLS `.m3u8` playlists/segments (normalizing disguised fMP4 `.m4s`/`init.mp4` and TS segments and preserving `.vtt`/`.srt` MIME types), and supports an optional `CastTranscoder` hook for mobile FFmpeg remuxing.
+  - `CastKeepAliveService` (`FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK`) + `WakeLock`/`WifiLock` keep the proxy server unfrozen while the phone screen is locked during Cast, and `PurePlayerView` auto-pauses local `ExoPlayer` on `ON_STOP` when not casting.
 - **Native Utilities:** `PurePlayerMkvFixer` (EBML MKV/WebM SeekHead repair + `MkvRepairModal`), `PurePlayerUnzipper`, and `VideoUrlParser`.
 
 ---

@@ -18,6 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -77,6 +80,27 @@ fun PurePlayerView(
         ?: remember { mutableStateOf(false) })
     val isCasting by (castManager?.isCasting?.collectAsState()
         ?: remember { mutableStateOf(false) })
+    val castDeviceName by (castManager?.connectedDeviceName?.collectAsState()
+        ?: remember { mutableStateOf<String?>(null) })
+    val castIsPlaying by (castManager?.castIsPlaying?.collectAsState()
+        ?: remember { mutableStateOf(true) })
+    val castAudioTracks by (castManager?.castAudioTracks?.collectAsState()
+        ?: remember { mutableStateOf(emptyList()) })
+    val castSubtitleTracks by (castManager?.castSubtitleTracks?.collectAsState()
+        ?: remember { mutableStateOf(emptyList()) })
+
+    // Pause local playback when the phone screen locks or app goes to background (unless casting)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, controller) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && castManager?.isCasting?.value != true) {
+                controller.saveProgress("background")
+                controller.pause()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var resizeMode by remember { mutableStateOf(ResizeModeLabel.FIT) }
     var activeSettingsMode by remember { mutableStateOf<TrackSettingsMode?>(null) }
@@ -96,7 +120,7 @@ fun PurePlayerView(
         }
     }
 
-    val isInitialPosterLoading = !hasStarted &&
+    val isInitialPosterLoading = !isCasting && !hasStarted &&
         (state.playbackState == PurePlaybackState.LOADING || state.playbackState == PurePlaybackState.IDLE) &&
         (posterResId != null || !posterUrl.isNullOrBlank())
 
@@ -217,6 +241,18 @@ fun PurePlayerView(
                 onSetResizeMode = { resizeMode = it },
                 castAvailable = castAvailable,
                 isCasting = isCasting,
+                castDeviceName = castDeviceName,
+                castIsPlaying = castIsPlaying,
+                castAudioCount = castAudioTracks.size,
+                castSubtitleCount = castSubtitleTracks.size,
+                onCastPlayPause = { castManager?.togglePlayPause() },
+                onCastSeekBy = { deltaMs -> castManager?.seekBy(deltaMs) },
+                onStopCasting = {
+                    val (pos, _) = castManager?.getProgressSnapshot() ?: (0L to 0L)
+                    castManager?.stopCasting()
+                    if (pos > 0L) controller.seekToMs(pos)
+                    controller.play()
+                },
                 useMaterial3 = useMaterial3,
                 onCastClick = { onCastClick?.invoke() },
                 skipIntro = skipIntro,
@@ -236,6 +272,11 @@ fun PurePlayerView(
                 mode = mode,
                 state = state,
                 isTv = isTv,
+                castMode = isCasting,
+                castAudioTracks = castAudioTracks,
+                castSubtitleTracks = castSubtitleTracks,
+                onSelectCastAudio = { castManager?.selectCastAudioTrack(it) },
+                onSelectCastSubtitle = { castManager?.selectCastSubtitleTrack(it) },
                 onSelectAudio = { controller.selectAudio(it) },
                 onSelectSubtitle = { controller.selectSubtitle(it) },
                 onSelectQuality = { controller.selectVideoQuality(it) },
